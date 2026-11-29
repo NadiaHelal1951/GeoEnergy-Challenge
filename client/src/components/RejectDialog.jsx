@@ -1,10 +1,12 @@
 // Pop-up where the Manager must write a comment before rejecting a document.
 import { useState } from 'react';
+import { useEscapeKey } from '../useEscapeKey';
 
 export default function RejectDialog({ document, onConfirm, onCancel }) {
   const [comment, setComment] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  useEscapeKey(onCancel);
 
   async function handleSubmit(e) {
     e.preventDefault();

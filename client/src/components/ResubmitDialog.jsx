@@ -1,12 +1,14 @@
 // Pop-up where an Engineer uploads a corrected file for a rejected document.
 import { useState } from 'react';
 import { api } from '../api';
+import { useEscapeKey } from '../useEscapeKey';
 
 export default function ResubmitDialog({ document, onResubmitted, onCancel }) {
   const [file, setFile] = useState(null);
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  useEscapeKey(onCancel);
 
   async function handleSubmit(e) {
     e.preventDefault();

@@ -4,12 +4,14 @@ import { api, fetchDocumentFileUrl } from '../api';
 import { formatDate } from '../format';
 import FilePreview from './FilePreview';
 import StatusBadge from './StatusBadge';
+import { useEscapeKey } from '../useEscapeKey';
 
 export default function DocumentDetails({ document, onClose }) {
   const [history, setHistory] = useState(null);
   const [error, setError] = useState('');
   const [fileUrl, setFileUrl] = useState(null);
   const [fileError, setFileError] = useState('');
+  useEscapeKey(onClose);
 
   // Load the history whenever a different document is opened.
   useEffect(() => {

@@ -8,6 +8,7 @@ import DocumentDetails from '../components/DocumentDetails';
 import StatusBadge from '../components/StatusBadge';
 import SummaryCards from '../components/SummaryCards';
 import UploadForm from '../components/UploadForm';
+import ApproveDialog from '../components/ApproveDialog';
 import RejectDialog from '../components/RejectDialog';
 import ResubmitDialog from '../components/ResubmitDialog';
 
@@ -21,9 +22,11 @@ export default function DocumentsPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [showUpload, setShowUpload] = useState(false);
+  const [approving, setApproving] = useState(null); // the document being approved, or null
   const [rejecting, setRejecting] = useState(null); // the document being rejected, or null
   const [viewing, setViewing] = useState(null);     // the document whose details are open, or null
   const [resubmitting, setResubmitting] = useState(null); // the rejected document being resubmitted, or null
+  const [notice, setNotice] = useState(''); // short "done" message after an action, e.g. "… approved"
 
   // Filters
   const [search, setSearch] = useState('');
@@ -78,24 +81,31 @@ export default function DocumentsPage() {
     api('/options').then(setOptions).catch((err) => setError(err.message));
   }, [loadStatusCounts]);
 
+  // Hide the "done" message after 4 seconds.
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(''), 4000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
   function clearFilters() {
     setSearch('');
     setStatus('');
     setDepartment('');
   }
 
+  // Errors are not caught here: ApproveDialog / RejectDialog catch them and show them in the pop-up.
   async function approve(doc) {
-    try {
-      await api(`/documents/${doc.id}/approve`, { method: 'POST' });
-      refresh();
-    } catch (err) {
-      setError(err.message);
-    }
+    await api(`/documents/${doc.id}/approve`, { method: 'POST' });
+    setApproving(null);
+    setNotice(`“${doc.title}” approved`);
+    refresh();
   }
 
   async function reject(doc, comment) {
     await api(`/documents/${doc.id}/reject`, { method: 'POST', body: { comment } });
     setRejecting(null);
+    setNotice(`“${doc.title}” rejected`);
     refresh();
   }
 
@@ -113,9 +123,12 @@ export default function DocumentsPage() {
           options={options}
           defaultDepartment={user.department}
           onCancel={() => setShowUpload(false)}
-          onUploaded={() => { setShowUpload(false); refresh(); }}
+          onUploaded={() => { setShowUpload(false); setNotice('Document submitted for approval'); refresh(); }}
         />
       )}
+
+      {/* role="status": screen readers read the message out when it appears */}
+      {notice && <p className="notice" role="status">{notice}</p>}
 
       <SummaryCards statusCounts={statusCounts} activeStatus={status} onSelect={setStatus} />
 
@@ -160,7 +173,7 @@ export default function DocumentsPage() {
                   <th>Type</th>
                   <th>Department</th>
                   {isManager && <th>Submitted by</th>}
-                  <th>Date</th>
+                  <th>Submitted</th>
                   <th>Status</th>
                   <th></th>
                 </tr>
@@ -183,7 +196,7 @@ export default function DocumentsPage() {
                       <div className="row-actions">
                         {isManager && doc.status === 'Pending Approval' && (
                           <>
-                            <button onClick={() => approve(doc)}>Approve</button>
+                            <button onClick={() => setApproving(doc)}>Approve</button>
                             <button className="danger" onClick={() => setRejecting(doc)}>Reject</button>
                           </>
                         )}
@@ -206,7 +219,19 @@ export default function DocumentsPage() {
         <ResubmitDialog
           document={resubmitting}
           onCancel={() => setResubmitting(null)}
-          onResubmitted={() => { setResubmitting(null); refresh(); }}
+          onResubmitted={() => {
+            setNotice(`“${resubmitting.title}” resubmitted for approval`);
+            setResubmitting(null);
+            refresh();
+          }}
+        />
+      )}
+
+      {approving && (
+        <ApproveDialog
+          document={approving}
+          onCancel={() => setApproving(null)}
+          onConfirm={() => approve(approving)}
         />
       )}
 
