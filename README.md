@@ -52,6 +52,17 @@ npm run dev
 Runs the API on port 4000 (restarts on changes) and the React app on
 **http://localhost:5173** (updates instantly on changes). Use port 5173 in this mode.
 
+### Tests
+
+```bash
+npm test
+```
+
+Runs 45 API tests in about 2 seconds ([`server/tests/api.test.js`](server/tests/api.test.js)).
+They start the server on a temporary database and uploads folder, so your own data is not
+touched, and check the login, uploads, role checks, approve/reject rules, privacy of files
+and history, and resubmission. They use Node's built-in test runner, so nothing extra is installed.
+
 ---
 
 ## Features
@@ -88,6 +99,16 @@ The screen hides buttons a user can't use, but **every rule is also enforced by 
 | A rejection needs a comment; only pending documents can be approved or rejected | Checked in the approve and reject routes before the database is updated |
 | Only PDF and image files up to 10 MB | Checked by the upload middleware |
 
+### Usability and reliability
+
+- **Confirm before approving**, because an approval can't be undone.
+- **A short message after every action** (e.g. *"Block A Geology" approved*), so the user knows it worked.
+- **Esc closes any pop-up**, and the Reject and Resubmit buttons stay disabled until a comment
+  or a file is given.
+- **Transactions**: a status change and its history entry are always saved together.
+- **Database indexes** on the columns used to find documents and history, so the list stays fast as it grows.
+- **45 automated API tests** (`npm test`).
+
 ---
 
 ## Technology and why
@@ -119,6 +140,8 @@ GeoEnergy-Challenge/
 │   │   └── routers/
 │   │       ├── login.js      POST /api/auth/login
 │   │       └── documents.js  list, status counts, upload, file, history, resubmit, approve, reject
+│   ├── tests/
+│   │   └── api.test.js       API tests (npm test)
 │   ├── data.db               the database (created on first run, not in git)
 │   └── uploads/              uploaded files (created on first run, not in git)
 └── client/
@@ -127,12 +150,14 @@ GeoEnergy-Challenge/
         ├── AuthContext.jsx   keeps the logged-in user and token
         ├── api.js            fetch wrapper that adds the token to each request
         ├── format.js         date formatting
+        ├── useEscapeKey.js   closes a pop-up when Esc is pressed
         ├── pages/
         │   ├── LoginPage.jsx
         │   └── DocumentsPage.jsx    summary, filters, table and actions
         └── components/
             ├── SummaryCards.jsx     pending / approved / rejected counts
             ├── UploadForm.jsx       new document form
+            ├── ApproveDialog.jsx    confirm before approving
             ├── RejectDialog.jsx     rejection comment
             ├── ResubmitDialog.jsx   upload a corrected file
             ├── DocumentDetails.jsx  details, preview and history
@@ -148,15 +173,17 @@ GeoEnergy-Challenge/
 
 Example: Mona approves a document.
 
-1. **React** — clicking *Approve* calls `api('/documents/5/approve', { method: 'POST' })`.
+1. **React** — clicking *Approve* opens a confirmation pop-up; confirming calls
+   `api('/documents/5/approve', { method: 'POST' })`.
    `api.js` adds the header `Authorization: Bearer <token>`.
 2. **Express** — `requireAuth` verifies the token's signature and puts the user
    (`{ id, username, role, department }`) on `req.user`.
 3. **Role check** — `requireRole('Manager')` stops the request with *403* if the user is not a Manager.
 4. **Route** — the approve route checks the document exists and is still pending, then runs
-   `UPDATE documents SET status = 'Approved' ...` and inserts a row into `history`.
-5. **Response** — the server returns the updated document as JSON; React reloads the list
-   and the summary counts.
+   `UPDATE documents SET status = 'Approved' ...` and inserts a row into `history`, both in one
+   transaction (either both are saved or neither is).
+5. **Response** — the server returns the updated document as JSON; React shows
+   *"… approved"* and reloads the list and the summary counts.
 
 ### Database tables
 
@@ -210,9 +237,21 @@ All routes except login require `Authorization: Bearer <token>`.
 
 - **Arabic and English interface** (the remaining bonus), including right-to-left layout.
 - **Keep every version of a file** on resubmission instead of replacing it.
-- **Automated tests** for the API routes (especially the role checks).
+- **More tests**: tests for the React screens (e.g. with React Testing Library), and running
+  `npm test` automatically on every push (GitHub Actions).
 - **Notifications** — e.g. email the Manager when a document is submitted, and the Engineer when it is decided.
 - **User management** — an admin page to add users and reset passwords, instead of fixed sample users.
 - **Pagination**: show the document list 20 at a time with Next/Previous buttons, instead of loading every document at once, so the page stays fast when there are many documents.
+- **Smaller, more focused code** (Single Responsibility, Dependency Inversion): move the SQL
+  queries out of the routes into a data layer, so the routes don't depend on SQLite directly
+  and changing the database touches one file; and split `DocumentsPage` into a
+  `useDocuments()` hook plus separate filter and table components.
+- **Stronger security checks**:
+  - Check the file's actual content, not only the type the browser reports, so a renamed
+    file pretending to be a PDF is refused.
+  - Limit failed login attempts (e.g. 5 per minute), so passwords can't be guessed by trying many.
+  - Check on each request that the user still exists, so a deleted user's token stops
+    working at once instead of when it expires.
+- **Live updates** — show another user's changes without refreshing the page (e.g. WebSockets).
 - **Production settings** — a secret `JWT_SECRET` from an environment variable (a development
   default is used now), HTTPS, and storing files in cloud storage.
