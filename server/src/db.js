@@ -45,6 +45,13 @@ db.exec(`
     comment     TEXT,
     created_at  TEXT    NOT NULL DEFAULT (datetime('now'))
   );
+
+  -- Indexes let SQLite jump to matching rows instead of reading every row.
+  -- SQLite indexes primary keys and UNIQUE columns itself, but not these.
+  CREATE INDEX IF NOT EXISTS idx_documents_owner   ON documents(owner_id);    -- Engineer's own list
+  CREATE INDEX IF NOT EXISTS idx_documents_status  ON documents(status);      -- status filter
+  CREATE INDEX IF NOT EXISTS idx_documents_created ON documents(created_at);  -- newest first
+  CREATE INDEX IF NOT EXISTS idx_history_document  ON history(document_id);   -- one document's history
 `);
 
 // Sample users from the brief. Only inserted when the users table is empty.
