@@ -244,8 +244,7 @@ All routes except login require `Authorization: Bearer <token>`.
 - **Pagination**: show the document list 20 at a time with Next/Previous buttons, instead of loading every document at once, so the page stays fast when there are many documents.
 - **Smaller, more focused code** (Single Responsibility, Dependency Inversion): move the SQL
   queries out of the routes into a data layer, so the routes don't depend on SQLite directly
-  and changing the database touches one file; and split `DocumentsPage` into a
-  `useDocuments()` hook plus separate filter and table components.
+  and changing the database touches one file.
 - **Stronger security checks**:
   - Check the file's actual content, not only the type the browser reports, so a renamed
     file pretending to be a PDF is refused.
@@ -254,4 +253,4 @@ All routes except login require `Authorization: Bearer <token>`.
     working at once instead of when it expires.
 - **Live updates** — show another user's changes without refreshing the page (e.g. WebSockets).
 - **Production settings** — a secret `JWT_SECRET` from an environment variable (a development
-  default is used now), HTTPS, and storing files in cloud storage.
+  default is used now), and HTTPS.
