@@ -73,7 +73,7 @@ Runs the API on port 4000 (restarts on changes) and the React app on
 - **History** — each document shows who did what and when (submitted, rejected, resubmitted, approved), including comments.
 - **Filters** — by status and by department, combined with the search.
 - **Preview** — PDFs and images are shown inside the page, without downloading.
-- **Summary** — counts of pending, approved and rejected documents at the top; clicking a count filters the list.
+- **Summary** — three cards at the top show how many documents are pending, approved and rejected; clicking a card shows only those documents, and clicking it again shows all.
 
 ### Security: checked on the server, not only hidden on screen
 
@@ -85,7 +85,7 @@ The screen hides buttons a user can't use, but **every rule is also enforced by 
 | Only Engineers upload/resubmit | `requireRole('Engineer')` on the upload and resubmit routes |
 | Engineers only see their own documents | `WHERE owner_id = ?` in the list and status-count queries |
 | Files and history are private to the owner and Managers | `canSee()` check — other users get "not found" |
-| Rejection needs a comment; only pending documents can be decided | Validated in the route before the database is changed |
+| A rejection needs a comment; only pending documents can be approved or rejected | Checked in the approve and reject routes before the database is updated |
 | Only PDF and image files up to 10 MB | Checked by the upload middleware |
 
 ---
@@ -179,8 +179,8 @@ All routes except login require `Authorization: Bearer <token>`.
 |---|---|---|---|
 | POST | `/api/auth/login` | anyone | Returns a token and the user |
 | GET | `/api/options` | logged in | Departments, document types, statuses |
-| GET | `/api/documents?search=&status=&department=` | logged in | List (Engineers: own only) |
-| GET | `/api/documents/status-counts` | logged in | Number of documents per status (Engineers: own only) |
+| GET | `/api/documents?search=&status=&department=` | logged in | List of documents (Engineers get only their own; Managers get all) |
+| GET | `/api/documents/status-counts` | logged in | Number of documents per status (Engineers: only their own; Managers: all) |
 | POST | `/api/documents` | Engineer | Upload (multipart: `file`, `title`, `department`, `doc_type`) |
 | GET | `/api/documents/:id/file` | owner or Manager | The file, shown inline |
 | GET | `/api/documents/:id/history` | owner or Manager | Who did what and when |
@@ -200,8 +200,10 @@ All routes except login require `Authorization: Bearer <token>`.
 - **Only Engineers upload** and **only Managers decide**; a Manager does not upload documents.
 - **A decision is final** until the Engineer resubmits: an approved or rejected document can't be
   approved/rejected again.
-- **Testing two users at once:** the login is shared by all tabs of the same browser.
-  Use a normal window and a private window (or two browsers).
+- **Logging in as two users on one computer:** many users can use the app at the same time,
+  but all tabs of one browser share the same login, so logging in as a second user in a new tab
+  logs the first tab in as that user too. To try an Engineer and a Manager side by side, use a
+  normal window and a private window (or two different browsers).
 - **Accepted files:** PDF, PNG, JPEG, GIF and WebP, up to 10 MB.
 
 ## What I would improve next
@@ -211,6 +213,6 @@ All routes except login require `Authorization: Bearer <token>`.
 - **Automated tests** for the API routes (especially the role checks).
 - **Notifications** — e.g. email the Manager when a document is submitted, and the Engineer when it is decided.
 - **User management** — an admin page to add users and reset passwords, instead of fixed sample users.
-- **Pagination** for the document list once there are many documents.
+- **Pagination**: show the document list 20 at a time with Next/Previous buttons, instead of loading every document at once, so the page stays fast when there are many documents.
 - **Production settings** — a secret `JWT_SECRET` from an environment variable (a development
   default is used now), HTTPS, and storing files in cloud storage.
