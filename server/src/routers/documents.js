@@ -34,6 +34,13 @@ function addHistory(documentId, userId, action, comment = null) {
     .run(documentId, userId, action, comment);
 }
 
+// Runs several database writes as one transaction: either all of them are saved,
+// or (if anything fails part-way) none of them are. Used wherever a document
+// change and its history row must be saved together.
+function inTransaction(writes) {
+  return db.transaction(writes)();
+}
+
 // Used by approve and reject: changes the status and the manager's comment.
 function setStatus(documentId, status, managerComment) {
   db.prepare(`
@@ -139,15 +146,16 @@ router.post('/', requireRole('Engineer'), upload.single('file'), (req, res) => {
     return refuseUpload(req, res, 400, 'Please choose a valid document type');
   }
 
-  const result = db.prepare(`
-    INSERT INTO documents (title, department, doc_type, file_name, file_path, mime_type, owner_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-  `).run(title.trim(), department, doc_type, req.file.originalname, req.file.filename, req.file.mimetype, req.user.id);
+  const documentId = inTransaction(() => {
+    const result = db.prepare(`
+      INSERT INTO documents (title, department, doc_type, file_name, file_path, mime_type, owner_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(title.trim(), department, doc_type, req.file.originalname, req.file.filename, req.file.mimetype, req.user.id);
 
-  // SQLite chose the new document's id; better-sqlite3 returns it as lastInsertRowid.
-  const documentId = result.lastInsertRowid;
-
-  addHistory(documentId, req.user.id, 'Submitted');
+    // SQLite chose the new document's id; better-sqlite3 returns it as lastInsertRowid.
+    addHistory(result.lastInsertRowid, req.user.id, 'Submitted');
+    return result.lastInsertRowid;
+  });
 
   res.status(201).json({ document: findDocument(documentId) });
 });
@@ -205,14 +213,16 @@ router.post('/:id/resubmit', requireRole('Engineer'), upload.single('file'), (re
 
   const note = (req.body.note || '').trim();
 
-  db.prepare(`
-    UPDATE documents
-    SET file_name = ?, file_path = ?, mime_type = ?,
-        status = 'Pending Approval', manager_comment = NULL, updated_at = datetime('now')
-    WHERE id = ?
-  `).run(req.file.originalname, req.file.filename, req.file.mimetype, doc.id);
+  inTransaction(() => {
+    db.prepare(`
+      UPDATE documents
+      SET file_name = ?, file_path = ?, mime_type = ?,
+          status = 'Pending Approval', manager_comment = NULL, updated_at = datetime('now')
+      WHERE id = ?
+    `).run(req.file.originalname, req.file.filename, req.file.mimetype, doc.id);
 
-  addHistory(doc.id, req.user.id, 'Resubmitted', note || null);
+    addHistory(doc.id, req.user.id, 'Resubmitted', note || null);
+  });
 
   // The old file is no longer used by any document, so remove it from the uploads folder.
   fs.rm(path.join(UPLOAD_DIR, doc.file_path), { force: true }, () => {});
@@ -231,8 +241,10 @@ router.post('/:id/approve', requireRole('Manager'), (req, res) => {
     return res.status(409).json({ error: `This document is already ${doc.status.toLowerCase()}` });
   }
 
-  setStatus(doc.id, 'Approved', null);
-  addHistory(doc.id, req.user.id, 'Approved');
+  inTransaction(() => {
+    setStatus(doc.id, 'Approved', null);
+    addHistory(doc.id, req.user.id, 'Approved');
+  });
 
   res.json({ document: findDocument(doc.id) });
 });
@@ -251,8 +263,10 @@ router.post('/:id/reject', requireRole('Manager'), (req, res) => {
     return res.status(400).json({ error: 'A comment is required when rejecting' });
   }
 
-  setStatus(doc.id, 'Rejected', comment);
-  addHistory(doc.id, req.user.id, 'Rejected', comment);
+  inTransaction(() => {
+    setStatus(doc.id, 'Rejected', comment);
+    addHistory(doc.id, req.user.id, 'Rejected', comment);
+  });
 
   res.json({ document: findDocument(doc.id) });
 });
