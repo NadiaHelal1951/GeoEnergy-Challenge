@@ -147,7 +147,7 @@ button.icon:hover { background: none; color: var(--text); }
   content: ''; position: absolute; left: -23px; top: 4px;
   width: 12px; height: 12px; border-radius: 50%; background: var(--muted);
 }
-.history-item.approved::before { background: var(--primary); }
+.history-item.approved::before { background: var(--primary-approve); }
 .history-item.rejected::before { background: var(--danger); }
 .history-item.submitted::before,
 .history-item.resubmitted::before { background: #e0a800; }

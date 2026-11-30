@@ -20,7 +20,7 @@ Nothing else is needed: the database is a file that is created automatically.
 ```bash
 git clone https://github.com/NadiaHelal1951/GeoEnergy-Challenge.git
 cd GeoEnergy-Challenge
-npm install      # installs the server and client (about 2 minutes)
+npm install      # installs the server and client (a few minutes)
 npm start        # builds the React app and starts the server
 ```
 
@@ -58,7 +58,7 @@ Runs the API on port 4000 (restarts on changes) and the React app on
 npm test
 ```
 
-Runs 45 API tests in about 2 seconds ([`server/tests/api.test.js`](server/tests/api.test.js)).
+Runs 45 API tests in a few seconds ([`server/tests/api.test.js`](server/tests/api.test.js)).
 They start the server on a temporary database and uploads folder, so your own data is not
 touched, and check the login, uploads, role checks, approve/reject rules, privacy of files
 and history, and resubmission. They use Node's built-in test runner, so nothing extra is installed.
